@@ -1,4 +1,4 @@
-"""Live two-tab smoke test. From the repo root, run in separate terminals:
+"""Headless two-tab smoke test. From the repo root, run in separate terminals:
 
     python3 -m http.server 8000 --bind 127.0.0.1
     python3 tests/room_rematch.py http://127.0.0.1:8000
@@ -7,17 +7,14 @@ Requires Python Playwright with connect_over_cdp(no_defaults=True), its Chromium
 browser (playwright install chromium), and access to the game's PeerJS service.
 """
 
-import subprocess
 import sys
-import tempfile
-import time
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
 
 def play_two_rounds(context, url):
-    host = context.pages[0]
+    host = context.new_page()
     errors = []
     host.on("pageerror", lambda error: errors.append(str(error)))
     host.goto(url)
@@ -68,25 +65,22 @@ def play_two_rounds(context, url):
 
 
 def main(url):
-    with sync_playwright() as playwright, tempfile.TemporaryDirectory() as profile:
-        # Keep native tab visibility and background throttling during automation.
-        command = [playwright.chromium.executable_path, "--remote-debugging-port=0",
-                   "--user-data-dir=" + profile, "--no-first-run", "about:blank"]
-        with subprocess.Popen(command, stderr=subprocess.DEVNULL) as chrome:
-            try:
-                port_file = Path(profile) / "DevToolsActivePort"
-                deadline = time.monotonic() + 15
-                while not port_file.exists():
-                    if chrome.poll() is not None or time.monotonic() > deadline:
-                        raise RuntimeError("Chromium did not start")
-                    time.sleep(0.1)
-                port = port_file.read_text().splitlines()[0]
-                browser = playwright.chromium.connect_over_cdp(
-                    f"http://127.0.0.1:{port}", no_defaults=True)
-                play_two_rounds(browser.contexts[0], url)
-                print("Two players finished the match and started a rematch on the original connection.")
-            finally:
-                chrome.terminate()
+    with sync_playwright() as playwright, playwright.chromium.launch(
+        headless=True,
+        channel="chromium",
+        args=["--enable-automation", "--remote-debugging-port=0"],
+        ignore_default_args=["--disable-background-timer-throttling",
+                             "--disable-renderer-backgrounding",
+                             "--disable-backgrounding-occluded-windows"],
+    ) as browser:
+        # Attach without focus emulation so switching virtual tabs actually hides the host.
+        session = browser.new_browser_cdp_session()
+        arguments = session.send("Browser.getBrowserCommandLine")["arguments"]
+        profile = next(arg.split("=", 1)[1] for arg in arguments if arg.startswith("--user-data-dir="))
+        port = (Path(profile) / "DevToolsActivePort").read_text().splitlines()[0]
+        client = playwright.chromium.connect_over_cdp(f"http://127.0.0.1:{port}", no_defaults=True)
+        play_two_rounds(client.contexts[0], url)
+        print("Two players finished the match and started a rematch on the original connection.")
 
 
 if __name__ == "__main__":
