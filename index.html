@@ -15,10 +15,11 @@
 #quickSolo{white-space:nowrap;font-size:14px;padding:8px 12px}
 #roomDialog{width:min(440px,94vw);color:white;background:#202c40;border:2px solid #6483a9;border-radius:16px;padding:24px}
 #roomDialog::backdrop{background:#060d1ccb}#roomDialog p{line-height:1.5}#roomDialog input{width:100%;margin-bottom:12px}.roomButtons{display:flex;flex-wrap:wrap;gap:8px}
+#roomRoster{list-style:none;padding:0;margin:12px 0;max-height:30vh;overflow:auto}#roomRoster li{display:flex;align-items:center;gap:10px;padding:7px 4px;border-bottom:1px solid #415373}#roomRoster li:before{content:"";width:9px;height:9px;border-radius:50%;background:#6fe299}#roomRoster small{margin-left:auto;color:#b9c8dd}#roomEvents{font-size:13px;color:#c5d2e6;margin-bottom:12px}#roomNameBox{display:block}#roomNameBox input{margin-top:4px}#roomDialog{max-height:90dvh;overflow:auto}
 </style></head><body>
 <canvas id="arena"></canvas><section id="lobby"><header><div class="brand"><i>✦</i><div><h1>NEMESIS</h1><small>ARCADE ARENA</small></div></div><div class="row"><button class="play" id="quickSolo" aria-keyshortcuts="Q">Быстрое ШД · Q</button><button id="friends">С друзьями</button><span id="career"></span><label>NAME <input id="nameInput" maxlength="14" value="BloxMaster"></label><button id="sound">♪ SFX ON</button></div></header><main><section class="studio panel"><div class="row"><span class="tag">LOCKER</span><button id="random">⚄ Randomize</button></div><h2 id="heroName"></h2><canvas id="portrait" width="240" height="240"></canvas><small>Outfit</small><div class="outfits" id="outfits"></div><details class="cosmetics"><summary>Custom colors &amp; headgear</summary><small>Torso shirt color</small><div class="swatches" id="shirts"></div><small>Blocky skin tone</small><div class="swatches" id="skins"></div><small>Headgear</small><div class="hats" id="hats"></div></details></section><div class="right"><section class="panel loadout"><div class="modepick"><label for="mode">MATCH</label><select id="mode"><option value="solo">Соло ШД · 10 бойцов</option><option value="relay">Relay Control · 3 vs 3</option></select></div><p id="brief"></p><div class="maps" id="maps"></div><h2>Brawler roster</h2><div class="cards" id="cards"></div><div class="details"><div id="stats"></div><div><b class="gold" id="superName"></b><p id="description"></p></div></div></section><section class="panel actions"><div class="guide"><strong>WASD / стрелки</strong> — ходить · <strong>Пробел</strong> — автоогонь<br><strong>E</strong> — супер · <strong>Esc</strong> — пауза · <strong>IJKL / мышь</strong> — свой прицел</div><button class="play" id="play">В бой ↵ Enter</button></section></div></main></section>
 <section id="hud" hidden><div class="hudtop"><div class="pill"><small id="counterLabel">BRAWLERS LEFT</small><b id="alive"></b></div><div><button id="toggle"></button><button id="pause" aria-label="Pause match">Ⅱ</button><div id="feed"></div></div><div class="row"><div class="pill" id="powerHud"><small>БАНКИ</small><b id="cubeCount"></b></div><div class="pill"><small>KOs</small><b id="kos"></b></div></div></div><canvas id="radar" width="110" height="110" aria-label="Arena minimap"></canvas><div id="objective"></div><div id="sticks"><button class="stick move" id="move"><span>MOVE</span></button><button class="stick fire" id="fire"><span>FIRE</span></button><button class="stick super" id="special"><span>★</span></button></div><div class="vitals"><div class="health"><i id="hpFill"></i><b id="hp"></b></div><div class="row"><div class="ammo"><span><i></i></span><span><i></i></span><span><i></i></span></div><b class="meter" id="meter">★</b></div></div></section>
-<dialog id="roomDialog"><h2>Дружеское ШД</h2><p id="roomStatus" role="status"></p><input id="roomLink" readonly hidden aria-label="Ссылка на комнату"><div class="roomButtons"><button id="localDuel">Вдвоём на ноутбуке</button><button id="hostRoom">Создать комнату</button><button id="joinRoom" hidden>Войти к другу</button><button id="copyRoom" hidden>Скопировать ссылку</button><button class="play" id="launchRoom" hidden>Начать бой</button><button id="exitRoom">Выйти</button></div></dialog><section id="pauseMenu" hidden><article class="panel"><h2>Match paused</h2><button id="resume" class="play">Resume</button> <button id="leave">Back to lobby</button></article></section><section id="result" hidden><article class="panel"><span class="tag">Match complete</span><h2 id="rank"></h2><p id="sub"></p><div id="summary"></div><button id="again" class="play">↻ Ещё бой · R</button> <button id="custom">⚙ Customize</button></article></section>
+<dialog id="roomDialog"><h2>Дружеское ШД</h2><p id="roomStatus" role="status"></p><label id="roomNameBox">Твой ник <input id="roomName" maxlength="14" autocomplete="off"></label><ul id="roomRoster" aria-label="Игроки"></ul><div id="roomEvents" role="log"></div><input id="roomLink" readonly hidden aria-label="Ссылка на комнату"><div class="roomButtons"><button id="localDuel">Вдвоём на ноутбуке</button><button id="hostRoom">Создать комнату</button><button id="joinRoom" hidden>Войти к другу</button><button id="copyRoom" hidden>Скопировать ссылку</button><button class="play" id="launchRoom" hidden>Начать бой</button><button id="exitRoom">Выйти</button></div></dialog><section id="pauseMenu" hidden><article class="panel"><h2>Match paused</h2><button id="resume" class="play">Resume</button> <button id="leave">Back to lobby</button></article></section><section id="result" hidden><article class="panel"><span class="tag">Match complete</span><h2 id="rank"></h2><p id="sub"></p><div id="summary"></div><button id="again" class="play">↻ Ещё бой · R</button> <button id="custom">⚙ Customize</button></article></section>
 <script>
 'use strict';
 const $=id=>document.getElementById(id), ctx=$('arena').getContext('2d'), preview=$('portrait').getContext('2d');
@@ -403,6 +404,16 @@ function makeScenery(){
   if(v===2){for(let k=12;k<width-8;k+=32){const px=x+k,py=y+12;polygon(c,[[px-5,py],[px-2,py-12],[px+4,py-5],[px+4,py+2]],'#bea4dd');polygon(c,[[px-2,py-12],[px,py],[px-5,py]],'#e3cdf1')}}
  }
 }
+const fighterSprites=new WeakMap();
+function fighterSprite(b){
+ let sprite=fighterSprites.get(b);
+ if(!sprite){
+  sprite=document.createElement('canvas');sprite.width=124;sprite.height=138;
+  const layer=sprite.getContext('2d');layer.translate(62,56);portraitArt(layer,b);
+  fighterSprites.set(b,sprite);
+ }
+ return sprite;
+}
 function paintFighter(b){
  const c=ctx,accent=classes[b.type].color;
  const bob=Math.sin(b.stride||0)*1.8;
@@ -411,7 +422,7 @@ function paintFighter(b){
  const ring=b===hero?'#aaff7c':b.team===hero.team?'#63d7ff':'#ff817e';
  c.beginPath();c.ellipse(0,10,21,8,0,0,TAU);c.strokeStyle=ring;c.lineWidth=2;c.stroke();
  box(c,-12,5+bob,9,12,'#243343');box(c,3,5-bob,9,12,'#243343');
- c.save();c.translate(0,-9-Math.abs(bob));c.scale(Math.cos(b.a)<0?-.42:.42,.42);portraitArt(c,b);c.restore();
+ c.save();c.translate(0,-9-Math.abs(bob));c.scale(Math.cos(b.a)<0?-.42:.42,.42);c.drawImage(fighterSprite(b),-62,-56);c.restore();
  // Headgear is a secondary accent on the combat silhouette.
  if(b.hat===1&&b.type!==3){box(c,-9,-25,18,5,'#df5252',2)}
  if(b.hat===3){box(c,-6,-34,12,10,'#252435',2);box(c,-10,-26,20,3,'#51506d',1)}
@@ -504,6 +515,9 @@ function loadPeer(){
 const inviteId=new URLSearchParams(location.hash.slice(1)).get('room');
 const invited=/^nemesis-[a-f0-9]{24}$/.test(inviteId||'');
 function roomMenu(message){
+ $('roomNameBox').hidden=!!room;
+ if(!room){$('roomRoster').replaceChildren();$('roomEvents').replaceChildren();$('roomName').value=$('nameInput').value}
+
  clearInput();
  $('roomStatus').textContent=message||'До 10 друзей в одном ШД. Пустые места займут боты.';
  $('localDuel').hidden=!!room;
@@ -518,7 +532,7 @@ function roomMenu(message){
 }
 function closeRoom(){
  const old=room;room=null;
- if(old){clearTimeout(old.timer);old.peer?.destroy();config.venue=old.venue}
+ if(old){for(const m of old.members)clearTimeout(m.handshake);clearTimeout(old.timer);old.peer?.destroy();config.venue=old.venue}
  $('pause').textContent='Ⅱ';$('pause').setAttribute('aria-label','Pause match');
  if(old&&state!=='lobby'){
   state='lobby';clearInput();$('result').hidden=$('hud').hidden=true;$('lobby').hidden=false;setBrief();map();lobby();
@@ -528,11 +542,23 @@ function roomFailure(r,message){
  if(room!==r)return;
  closeRoom();roomMenu(message);
 }
-function roster(r){
- const names=[$('nameInput').value.trim()||'Хозяин',...r.members.filter(m=>m.profile).map(m=>m.profile.name)];
- const message='В комнате '+names.length+'/10 · '+names.join(', ');
- roomMenu(message);
- for(const m of r.members)if(m.conn.open)m.conn.send({kind:'roster',message});
+function showRoster(r,list,events){
+ const rows=list.map(p=>{
+  const row=document.createElement('li'),tag=document.createElement('small');
+  row.append(document.createTextNode(p.name));tag.textContent=[p.id===r.peer.id?'Ты':'',p.host?'Хозяин':classes[p.type]?.name].filter(Boolean).join(' · ');
+  row.append(tag);return row;
+ });
+ $('roomRoster').replaceChildren(...rows);
+ $('roomEvents').replaceChildren(...events.map(message=>{const line=document.createElement('div');line.textContent=message;return line}));
+}
+function roster(r,event){
+ if(event)r.events=[...r.events,event].slice(-3);
+ const list=[{id:r.peer.id,name:$('nameInput').value.trim()||'Хозяин',host:true,type:config.type},...r.members.filter(m=>m.profile).map(m=>({id:m.conn.peer,name:m.profile.name,type:m.profile.type}))];
+ const message='Игроков '+list.length+'/10 · ботов '+(10-list.length);
+ const packet={kind:'roster',list,events:r.events,message};
+ if(!r.running){roomMenu(message);showRoster(r,list,r.events)}
+ else if(event){$('feed').textContent=event;feedTime=3}
+ for(const m of r.members)if(m.conn.open&&m.profile)m.conn.send(packet);
 }
 function outfit(raw){
  const data={name:String(raw?.name||'Игрок').slice(0,14)};
@@ -546,7 +572,8 @@ function watchGuest(r,conn){
  const m={conn,slot:null,input:null};r.members.push(m);
  conn.on('data',p=>{
   if(room!==r||!p)return;
-  if(!r.running&&p.kind==='hello'){m.profile=outfit(p.profile);roster(r)}
+  if(p.kind==='hello'&&(r.running||p.protocol!==2)){conn.send({kind:p.protocol!==2?'version':'refused'});setTimeout(()=>conn.close(),500);return}
+  if(!r.running&&!m.profile&&p.kind==='hello'){clearTimeout(m.handshake);m.profile=outfit(p.profile);roster(r,m.profile.name+' заходит в комнату')}
   if(r.running&&m.slot!==null&&p.kind==='input')m.input={...safeControls(p),at:performance.now()};
   if(r.running&&m.slot!==null&&p.kind==='action'){
    const b=actors[m.slot];if(!b.alive)return;
@@ -554,32 +581,40 @@ function watchGuest(r,conn){
    if(p.super===true)cast(b);else attack(b);
   }
  });
- const remove=()=>{if(room!==r||!r.members.includes(m))return;r.members=r.members.filter(x=>x!==m);if(!r.running)roster(r)};
+ const remove=()=>{if(room!==r||!r.members.includes(m))return;clearTimeout(m.handshake);r.members=r.members.filter(x=>x!==m);if(m.profile)roster(r,m.profile.name+(r.running?' вышел из боя · его заменил бот':' вышел из комнаты'))};
+ m.handshake=setTimeout(()=>{if(!m.profile){conn.close();remove()}},35000);
  conn.on('close',remove);conn.on('error',remove);
 }
 async function connectRoom(host){
  if(room)return;
- const r=room={host,members:[],running:false,venue:config.venue};
+ $('nameInput').value=$('roomName').value.trim()||'Игрок';saveProfile();
+ const r=room={host,members:[],events:[],running:false,venue:config.venue};
  roomMenu('Подключение…');
- r.timer=setTimeout(()=>roomFailure(r,'Не удалось подключиться. Проверь интернет и попробуй снова.'),20000);
+ r.timer=setTimeout(()=>roomFailure(r,'Соединение не установлено. Проверь, что хозяин держит комнату открытой.'),35000);
  try{
   const Peer=await loadPeer();if(room!==r)return;
   const token=Array.from(crypto.getRandomValues(new Uint8Array(12)),v=>v.toString(16).padStart(2,'0')).join('');
-  const peer=r.peer=new Peer((host?'nemesis-':'guest-')+token);
+  const peer=r.peer=new Peer((host?'nemesis-':'guest-')+token,{
+   config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{
+    urls:['eu-0','us-0'].flatMap(region=>['udp','tcp'].map(mode=>'turn:'+region+'.turn.peerjs.com:3478?transport='+mode)),
+    username:'peerjs',credential:'peerjsp'
+   }]}
+  });
   peer.on('error',()=>roomFailure(r,'Не удалось установить соединение. Проверь, открыта ли комната у друга.'));
   peer.on('connection',conn=>{if(r===room&&host)watchGuest(r,conn);else conn.close()});
   peer.on('open',id=>{
    if(room!==r)return;
    if(host){
-    clearTimeout(r.timer);const url=new URL(location.href);url.hash='room='+id;r.link=url.href;roster(r);return;
+    clearTimeout(r.timer);const url=new URL(location.href);url.searchParams.set('rooms','2');url.hash='room='+id;r.link=url.href;roster(r);return;
    }
    const conn=r.conn=peer.connect(inviteId,{reliable:true,serialization:'json'});
-   conn.on('open',()=>conn.send({kind:'hello',profile:outfit({...config,name:$('nameInput').value})}));
+   conn.on('open',()=>conn.send({kind:'hello',protocol:2,profile:outfit({...config,name:$('nameInput').value})}));
    conn.on('data',p=>{
     if(room!==r||!p)return;
+    if(p.kind==='version'){roomFailure(r,'Обнови страницу и открой свежую ссылку хозяина.');return}
     if(p.kind==='refused'){roomFailure(r,'Комната заполнена или бой уже начался.');return}
-    if(p.kind==='roster'){clearTimeout(r.timer);roomMenu(p.message+' · ждём старта');return}
-    if(p.kind==='begin'){r.slot=p.slot;r.running=true;relay=false;config.venue=p.venue;map();r.waitingFrame=true;return}
+    if(p.kind==='roster'){if(!Array.isArray(p.list)){roomFailure(r,'Попроси хозяина обновить игру и прислать новую ссылку.');return}clearTimeout(r.timer);if(!r.running){roomMenu(p.message+' · ждём старта');showRoster(r,p.list,p.events)}return}
+    if(p.kind==='begin'){r.slot=p.slot;r.running=true;actors=p.fighters;r.blend=null;relay=false;config.venue=p.venue;map();r.waitingFrame=true;return}
     if(r.running&&p.kind==='frame'){receiveFrame(p);if(r.waitingFrame){r.waitingFrame=false;enterRoomMatch()}if(p.over){finish();r.running=false}}
    });
    conn.on('close',()=>roomFailure(r,'Связь с хозяином комнаты прервалась.'));
@@ -602,17 +637,31 @@ function launchRoom(){
  let slot=1;
  for(const m of r.members){if(!m.profile||!m.conn.open)continue;m.slot=slot++;m.input=null;
   const b=actors[m.slot];Object.assign(b,m.profile);b.hp=b.max=classes[b.type].hp;
-  m.conn.send({kind:'begin',slot:m.slot,venue:config.venue});
- }
+   }
+ const fighters=actors.map(fighterProfile);
+ for(const m of r.members)if(m.slot!==null&&m.conn.open)m.conn.send({kind:'begin',slot:m.slot,venue:config.venue,fighters});
  broadcastFrame(false);
 }
+function fighterProfile(b){
+ const {id,name,type,suit,skin,shirt,hat,team}=b;
+ return {id,name,type,suit,skin,shirt,hat,team};
+}
 function broadcastFrame(over){
- const packet={kind:'frame',over,elapsed,storm,actors:actors.map(({queue,...b})=>b),crates,cubes,effects,waves,
+ const packet={kind:'frame',over,elapsed,storm,actors:actors.map(b=>[Math.round(b.x),Math.round(b.y),Math.round(b.a*100),Math.ceil(b.hp),b.max,b.cubes,Math.round(b.ammo*100),Math.round(b.charge*10),b.alive?1:0,b.inBush?1:0,b.reveal>0?1:0,Math.round(b.stride||0),b.kills,Math.round(b.damage),b.place||0,b.lastPickup??-5,b.firedAt??-4,b.defeatedBy||'']),crates:crates.map(c=>c.hp),cubes,effects,waves,
   shots:shots.map(({x,y,a,r,color,swarm,frost})=>({x,y,a,r,color,swarm,frost})),feed:$('feed').textContent};
- for(const m of room.members)if(m.slot!==null&&m.conn.open&&(over||!(m.conn.dataChannel?.bufferedAmount>60000)))m.conn.send(packet);
+ for(const m of room.members)if(m.slot!==null&&m.conn.open&&(over||!(m.conn.dataChannel?.bufferedAmount>16000)))m.conn.send(packet);
 }
 function receiveFrame(p){
- actors=p.actors;hero=actors[room.slot];elapsed=p.elapsed;storm=p.storm;crates=p.crates;cubes=p.cubes;
+ const previous=elapsed;
+ room.blend=p.actors.map((row,i)=>{
+  const b=actors[i], [x,y,angle,hp,max,cells,ammo,charge,alive,bush,reveal,stride,kills,damage,place,lastPickup,firedAt,defeatedBy]=row;
+  const snap=room.waitingFrame||p.over||!Number.isFinite(b.x)||Math.hypot(b.x-x,b.y-y)>95;
+  const fromX=snap?x:b.x,fromY=snap?y:b.y;
+  Object.assign(b,{x:fromX,y:fromY,a:angle/100,hp,max,cubes:cells,ammo:ammo/100,charge:charge/10,alive:!!alive,inBush:!!bush,reveal,stride,kills,damage,place,lastPickup,firedAt,defeatedBy});
+  return {fromX,fromY,x,y};
+ });
+ room.received=performance.now();room.interval=clamp((p.elapsed-previous)*1000||50,25,100);
+ hero=actors[room.slot];elapsed=p.elapsed;storm=p.storm;p.crates.forEach((hp,i)=>crates[i].hp=hp);cubes=p.cubes;
  shots=p.shots;effects=p.effects;waves=p.waves;sparks=[];
  const cameraTarget=hero.alive?hero:actors.find(b=>b.alive)||hero;view={x:cameraAxis(cameraTarget.x,W),y:cameraAxis(cameraTarget.y,H)};$('feed').textContent=p.feed;hud();
  if(!hero.alive)$('objective').textContent='Место #'+hero.place+' · бой продолжается';
@@ -643,7 +692,19 @@ function roomStep(dt){
  if(room.host){
   tick(dt);
   if(state==='over'||netClock>=.05){broadcastFrame(state==='over');netClock=0;if(state==='over')room.running=false}
- }else if(hero&&netClock>=.04&&room.conn.open){room.conn.send(guestControls());netClock=0}
+ }else if(hero&&room.conn.open){
+  if(room.blend){
+   const t=clamp((performance.now()-room.received)/room.interval,0,1);
+   room.blend.forEach((v,i)=>{actors[i].x=v.fromX+(v.x-v.fromX)*t;actors[i].y=v.fromY+(v.y-v.fromY)*t});
+   const focus=hero.alive?hero:actors.find(b=>b.alive)||hero;
+   view.x=cameraAxis(focus.x,W);view.y=cameraAxis(focus.y,H);
+  }
+  if(netClock>=.04){const controls=guestControls(),encoded=JSON.stringify(controls),now=performance.now();
+   if((encoded!==room.lastInput||now-(room.lastSent??-Infinity)>180)&&!(room.conn.dataChannel?.bufferedAmount>8192)){
+    room.conn.send(controls);room.lastInput=encoded;room.lastSent=now;
+   }netClock=0;
+  }
+ }
 }
 $('localDuel').onclick=()=>{
  roomDialog.close();couch=true;$('mode').value='solo';start();
