@@ -177,12 +177,17 @@ function quickSolo(){
 }
 $('quickSolo').onclick=quickSolo;
 function toggleSticks(){ $('sticks').hidden=!sticksOn;$('toggle').textContent='🎮 Touch sticks: '+(sticksOn?'ON':'OFF')}
-$('toggle').onclick=()=>{sticksOn=!sticksOn;clearInput();toggleSticks()};$('play').onclick=$('again').onclick=start;$('custom').onclick=()=>{if(room)closeRoom();if(couch){couch=false;resize()}state='lobby';$('result').hidden=true;$('lobby').hidden=false;lobby()};
+$('toggle').onclick=()=>{sticksOn=!sticksOn;clearInput();toggleSticks()};$('play').onclick=start;$('again').onclick=playAgain;$('custom').onclick=()=>{if(room)closeRoom();if(couch){couch=false;resize()}state='lobby';$('result').hidden=true;$('lobby').hidden=false;lobby()};
+function playAgain(){
+ if(room?.host&&room.members.some(m=>m.profile&&m.conn.open))launchRoom();
+ else start();
+}
 function finish(){if(state!=='play')return;state='over';clearInput();rank=hero.alive?1:Math.max(2,hero.place||actors.filter(b=>b.alive).length+1);$('hud').hidden=true;$('result').hidden=false;$('rank').textContent='RANK #'+rank;$('sub').textContent=rank===1?(hero.kills?'Теперь кусты проверяют, нет ли там тебя.':'Ноль нокаутов. Дипломатическая победа.'):(hero.defeatedBy?hero.defeatedBy+' отправляет тебя в лобби. Даже чай не остыл.':'Газ оказался единственным, кто прочитал правила.');$('summary').innerHTML=[['Eliminations',Number(hero.kills)],relay?['Blue control',Math.floor(score[0])+'s']:['Power cubes',Number(hero.cubes)],['Damage dealt',Math.round(hero.damage)]].map(([k,v])=>'<span>'+k+'<b>'+v+'</b></span>').join('');if(relay){$('rank').textContent=score[0]>score[1]?'VICTORY':score[0]<score[1]?'DEFEAT':'DRAW';$('sub').textContent='Relay control · Blue '+Math.round(score[0])+'s / Red '+Math.round(score[1])+'s'}if(couch){
  const places=actors.slice(0,2).map(b=>b.alive?1:b.place);
  $('rank').textContent='Итоги ШД';
  $('sub').textContent='Игрок 1 — #'+places[0]+' · Игрок 2 — #'+places[1];
 }
+$('again').textContent=room?(room.host?'↻ Реванш · R':'Ждать реванша · R'):'↻ Ещё бой · R';
 career.matches++;career.kos+=hero.kills;if(relay?score[0]>score[1]:rank===1)career.wins++;saveProfile();tone((relay?score[0]>score[1]:rank===1)?440:240,rank===1?880:90,.32)}
 function hiddenFrom(b,other){return other.inBush&&other.reveal<=0&&dist(b,other)>165}
 function nearest(b,list,range){let best=null;for(let t of list){let d=dist(b,t);if(d<range){range=d;best=t}}return best}
@@ -489,7 +494,7 @@ canvas.onpointerdown=e=>{if(state!=='play')return;pointer(e);hero.a=Math.atan2((
 window.addEventListener('pointerup',()=>mouse.fire=false);canvas.oncontextmenu=e=>e.preventDefault();
 window.addEventListener('keydown',e=>{if(roomDialog.open||e.ctrlKey||e.metaKey)return;if(state==='lobby'&&e.code==='KeyQ'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.closest?.('input,select,textarea,[contenteditable]')){e.preventDefault();quickSolo();return}
  if(state==='lobby'&&e.code==='Enter'&&!e.repeat&&!e.target.closest?.('input,select,button,summary,textarea,[contenteditable]')){e.preventDefault();start();return}
- if(state==='over'&&e.code==='KeyR'&&!e.repeat){e.preventDefault();start();return}
+ if(state==='over'&&e.code==='KeyR'&&!e.repeat){e.preventDefault();playAgain();return}
  if(state!=='play')return;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Enter'].includes(e.code))e.preventDefault();keys.add(e.code);if((couch?['KeyE','ShiftLeft']:['KeyE','ShiftLeft','ShiftRight','Enter']).includes(e.code)&&!e.repeat){hero.a=auto(hero);cast(hero)}});
 window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',clearInput);document.addEventListener('visibilitychange',clearInput);
 for(let id of ['move','fire','special']){let zone=$(id),knob=zone.firstElementChild;function update(e){let s=sticks[id];if(!s||s.id!==e.pointerId)return;let dx=e.clientX-s.ox,dy=e.clientY-s.oy,d=Math.hypot(dx,dy),r=zone.clientWidth*.34;s.x=dx/Math.max(d,r);s.y=dy/Math.max(d,r);if(d>8){s.a=Math.atan2(dy,dx);s.drag=true}knob.style.transform='translate('+s.x*r+'px,'+s.y*r+'px)'}
@@ -532,7 +537,7 @@ function roomMenu(message){
 }
 function closeRoom(){
  const old=room;room=null;
- if(old){for(const m of old.members)clearTimeout(m.handshake);clearTimeout(old.timer);old.peer?.destroy();config.venue=old.venue}
+ if(old){for(const m of old.members)clearTimeout(m.handshake);clearTimeout(old.timer);clearInterval(old.matchTimer);old.peer?.destroy();config.venue=old.venue}
  $('pause').textContent='Ⅱ';$('pause').setAttribute('aria-label','Pause match');
  if(old&&state!=='lobby'){
   state='lobby';clearInput();$('result').hidden=$('hud').hidden=true;$('lobby').hidden=false;setBrief();map();lobby();
@@ -551,13 +556,22 @@ function showRoster(r,list,events){
  $('roomRoster').replaceChildren(...rows);
  $('roomEvents').replaceChildren(...events.map(message=>{const line=document.createElement('div');line.textContent=message;return line}));
 }
+function rosterOrWait(){
+ const {message,list,events}=room.roster;
+ roomMenu(message+(room.host?'':' · ждём старта'));
+ showRoster(room,list,events);
+}
+function updateRoster(r,packet){
+ r.roster=packet;
+ if(!r.running&&(state==='lobby'||roomDialog.open))rosterOrWait();
+}
 function roster(r,event){
  if(event)r.events=[...r.events,event].slice(-3);
  const list=[{id:r.peer.id,name:$('nameInput').value.trim()||'Хозяин',host:true,type:config.type},...r.members.filter(m=>m.profile).map(m=>({id:m.conn.peer,name:m.profile.name,type:m.profile.type}))];
  const message='Игроков '+list.length+'/10 · ботов '+(10-list.length);
  const packet={kind:'roster',list,events:r.events,message};
- if(!r.running){roomMenu(message);showRoster(r,list,r.events)}
- else if(event){$('feed').textContent=event;feedTime=3}
+ updateRoster(r,packet);
+ if(r.running&&event){$('feed').textContent=event;feedTime=3}
  for(const m of r.members)if(m.conn.open&&m.profile)m.conn.send(packet);
 }
 function outfit(raw){
@@ -613,7 +627,7 @@ async function connectRoom(host){
     if(room!==r||!p)return;
     if(p.kind==='version'){roomFailure(r,'Обнови страницу и открой свежую ссылку хозяина.');return}
     if(p.kind==='refused'){roomFailure(r,'Комната заполнена или бой уже начался.');return}
-    if(p.kind==='roster'){if(!Array.isArray(p.list)){roomFailure(r,'Попроси хозяина обновить игру и прислать новую ссылку.');return}clearTimeout(r.timer);if(!r.running){roomMenu(p.message+' · ждём старта');showRoster(r,p.list,p.events)}return}
+    if(p.kind==='roster'){if(!Array.isArray(p.list)){roomFailure(r,'Попроси хозяина обновить игру и прислать новую ссылку.');return}clearTimeout(r.timer);updateRoster(r,p);return}
     if(p.kind==='begin'){r.slot=p.slot;r.running=true;actors=p.fighters;r.blend=null;relay=false;config.venue=p.venue;map();r.waitingFrame=true;return}
     if(r.running&&p.kind==='frame'){receiveFrame(p);if(r.waitingFrame){r.waitingFrame=false;enterRoomMatch()}if(p.over){finish();r.running=false}}
    });
@@ -628,9 +642,6 @@ function enterRoomMatch(){
  $('pause').textContent='Выйти';$('pause').setAttribute('aria-label','Выйти из комнаты');
  clearInput();netClock=0;toggleSticks();state='play';last=performance.now();
 }
-function rosterOrWait(){
- if(room.host)roster(room);else roomMenu('Ждём старта следующего боя.');
-}
 function launchRoom(){
  const r=room;if(!r?.host||r.running||!r.members.some(m=>m.profile))return;
  $('mode').value='solo';r.starting=true;try{start()}finally{r.starting=false}r.running=true;enterRoomMatch();
@@ -641,6 +652,18 @@ function launchRoom(){
  const fighters=actors.map(fighterProfile);
  for(const m of r.members)if(m.slot!==null&&m.conn.open)m.conn.send({kind:'begin',slot:m.slot,venue:config.venue,fighters});
  broadcastFrame(false);
+ // Background tabs stop painting. Keep the authoritative clock on its own timer.
+ let previous=performance.now();
+ r.matchTimer=setInterval(()=>{
+  const now=performance.now(),dt=Math.min(1,(now-previous)/1000);
+  previous=now;
+  // A throttled timer can wake up late. Keep physics steps small and send one snapshot.
+  for(let remaining=dt;remaining>0&&state==='play';remaining-=1/30)tick(Math.min(remaining,1/30));
+  netClock+=dt;
+  const over=state==='over';
+  if(over||netClock>=.05){broadcastFrame(over);netClock=0}
+  if(over){clearInterval(r.matchTimer);r.running=false}
+ },1000/60);
 }
 function fighterProfile(b){
  const {id,name,type,suit,skin,shirt,hat,team}=b;
@@ -687,12 +710,9 @@ function remotePlayer(b,m,dt){
  if(cmd.fire||cmd.auto)attack(b);
 }
 function roomStep(dt){
- netClock+=dt;
  if(!room?.running){tick(dt);return}
- if(room.host){
-  tick(dt);
-  if(state==='over'||netClock>=.05){broadcastFrame(state==='over');netClock=0;if(state==='over')room.running=false}
- }else if(hero&&room.conn.open){
+ if(!room.host&&hero&&room.conn.open){
+  netClock+=dt;
   if(room.blend){
    const t=clamp((performance.now()-room.received)/room.interval,0,1);
    room.blend.forEach((v,i)=>{actors[i].x=v.fromX+(v.x-v.fromX)*t;actors[i].y=v.fromY+(v.y-v.fromY)*t});
@@ -728,7 +748,7 @@ $('copyRoom').onclick=async()=>{try{await navigator.clipboard.writeText(room.lin
 $('launchRoom').onclick=launchRoom;
 function leaveRoomMenu(){closeRoom();roomDialog.close()}
 $('exitRoom').onclick=leaveRoomMenu;roomDialog.oncancel=closeRoom;
+window.addEventListener('resize',resize);resize();loadProfile();setBrief();lobby();map();
 if(invited)roomMenu('Друг приглашает тебя в ШД.');
-
-window.addEventListener('resize',resize);resize();loadProfile();setBrief();lobby();map();let last=performance.now();function frame(now){let dt=Math.min(.045,(now-last)/1000);last=now;if(state==='play')roomStep(dt);if(state!=='lobby')render();if(state==='play')radar();if(state==='lobby'){preview.clearRect(0,0,240,240);preview.save();preview.translate(112,107+2*Math.sin(now/550));preview.scale(1.72,1.72);portraitArt(preview,config);preview.restore();avatar(preview,config,203,204,-.55,.85)}requestAnimationFrame(frame)}requestAnimationFrame(frame);
+let last=performance.now();function frame(now){let dt=clamp((now-last)/1000,0,.045);last=now;if(state==='play')roomStep(dt);if(state!=='lobby')render();if(state==='play')radar();if(state==='lobby'){preview.clearRect(0,0,240,240);preview.save();preview.translate(112,107+2*Math.sin(now/550));preview.scale(1.72,1.72);portraitArt(preview,config);preview.restore();avatar(preview,config,203,204,-.55,.85)}requestAnimationFrame(frame)}requestAnimationFrame(frame);
 </script></body></html>
